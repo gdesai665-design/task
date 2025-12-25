@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Guild</title>
+<style>
+body {font-family: Arial, sans-serif; background: #f5f9ff; margin: 0; color: #222;}
+header {background: #007bff; color: white; text-align: center; padding: 1rem;}
+main {padding: 1rem; max-width: 600px; margin: auto;}
+button, input, textarea {font-family: inherit;}
+.task {background: white; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);}
+button {background: #007bff; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer;}
+button:hover {background: #005fcc;}
+#newTaskForm {display: none;}
+footer {text-align: center; padding: 1rem; font-size: 0.9rem; color: #555;}
+textarea, input[type=text], input[type=number] {width: 100%; padding: 0.5rem; margin-top: 0.3rem; margin-bottom: 0.8rem; border: 1px solid #ccc; border-radius: 4px;}
+.action-buttons {display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;}
+#exportImport {margin-top: 1rem;}
+</style>
+</head>
+<body>
+<header><h1>Task Guild</h1></header>
+<main>
+<h2>Available Tasks</h2>
+<div id="taskList"></div>
+<button id="addTaskBtn">+ Add New Task</button>
+<section id="newTaskForm">
+<h3>Create Task</h3>
+<input type="text" id="title" placeholder="Task Title">
+<textarea id="desc" placeholder="Description"></textarea>
+<input type="text" id="loc" placeholder="Location">
+<input type="number" id="price" placeholder="Reward (₹)">
+<button id="saveTask">Save Task</button>
+</section>
+<div id="exportImport">
+<h3>Backup & Sync</h3>
+<button id="exportTasks">Export Tasks (JSON)</button>
+<input type="file" id="importFile" accept="application/json">
+</div>
+</main>
+<footer>Task Guild © 2025</footer>
+<script>
+let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+const taskList = document.getElementById('taskList');
+const addBtn = document.getElementById('addTaskBtn');
+const form = document.getElementById('newTaskForm');
+const saveBtn = document.getElementById('saveTask');
+const UPI_ID = 'gdesai665-1@okicici';
+
+function render() {
+  taskList.innerHTML = '';
+  if (tasks.length === 0) {
+    taskList.innerHTML = '<p>No tasks yet. Add one!</p>';
+  }
+  tasks.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'task';
+    div.innerHTML = `<strong>${t.title}</strong><p>${t.desc}</p>
+                     <p><b>Location:</b> ${t.loc}</p>
+                     <p><b>Reward:</b> ₹${t.price}</p>
+                     <p><b>Status:</b> ${t.done ? '✅ Completed' : (t.taken ? 'In Progress' : 'Available')}</p>`;
+    const btns = document.createElement('div');
+    btns.className = 'action-buttons';
+    if (!t.taken) {
+      const takeBtn = document.createElement('button');
+      takeBtn.textContent = 'Take Task';
+      takeBtn.onclick = () => { t.taken = true; save(); };
+      btns.appendChild(takeBtn);
+    } else if (!t.done) {
+      const payBtn = document.createElement('button');
+      payBtn.textContent = 'Pay via UPI';
+      payBtn.onclick = () => {
+        const upiLink = `upi://pay?pa=${UPI_ID}&pn=Task%20Guild&am=${t.price}&cu=INR&tn=${encodeURIComponent(t.title)}`;
+        window.location.href = upiLink;
+      };
+      btns.appendChild(payBtn);
+
+      const doneBtn = document.createElement('button');
+      doneBtn.textContent = 'Mark Complete';
+      doneBtn.onclick = () => { t.done = true; save(); };
+      btns.appendChild(doneBtn);
+    }
+    const delBtn = document.createElement('button');
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = () => { tasks.splice(i, 1); save(); };
+    btns.appendChild(delBtn);
+    div.appendChild(btns);
+    taskList.appendChild(div);
+  });
+}
+
+function save() {
+  localStorage.setItem('tasks', JSON.stringify(tasks));
+  render();
+}
+
+addBtn.onclick = () => {
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+};
+
+saveBtn.onclick = () => {
+  const title = document.getElementById('title').value.trim();
+  const desc = document.getElementById('desc').value.trim();
+  const loc = document.getElementById('loc').value.trim();
+  const price = parseFloat(document.getElementById('price').value);
+  if (!title || !desc || !loc || isNaN(price)) {alert('Please fill all fields'); return;}
+  tasks.push({title, desc, loc, price, taken:false, done:false});
+  save();
+  form.style.display = 'none';
+  document.querySelectorAll('#title,#desc,#loc,#price').forEach(i => i.value='');
+};
+
+// Export
+exportTasks.onclick = () => {
+  const blob = new Blob([JSON.stringify(tasks, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'tasks.json'; a.click();
+};
+
+// Import
+importFile.onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if (Array.isArray(imported)) {
+        tasks = imported; save();
+      }
+    } catch(err) { alert('Invalid file'); }
+  };
+  reader.readAsText(file);
+};
+
+render();
+</script>
+</body>
+</html>
